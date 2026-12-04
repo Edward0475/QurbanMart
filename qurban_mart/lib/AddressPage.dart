@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'models/address_model.dart';
+import 'services/address_service.dart';
+
 class AddressPage extends StatefulWidget {
   const AddressPage({super.key});
 
@@ -11,23 +14,163 @@ class _AddressPageState extends State<AddressPage> {
   static const Color _primaryGreen = Color(0xFF166036);
   static const Color _lightBg = Color(0xFFFAFAFA);
 
-  // Data dummy (sementara) alamat
-  List<Map<String, dynamic>> addresses = [
-    {
-      'label': 'Rumah',
-      'name': 'Edward Jeremy',
-      'phone': '0812-3456-7890',
-      'address': 'Jl. Melati No. 12, RT.01/RW.02, Cilandak, Jakarta Selatan, DKI Jakarta 12430',
-      'isPrimary': true,
-    },
-    {
-      'label': 'Kantor',
-      'name': 'Edward Jeremy',
-      'phone': '0812-3456-7890',
-      'address': 'Gedung QurbanMart Tower Lt. 5, Jl. Jend. Sudirman Kav. 21, Setiabudi, Jakarta Selatan, DKI Jakarta 12920',
-      'isPrimary': false,
-    },
-  ];
+  final AddressService _addressService = AddressService();
+  List<AddressModel> addresses = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAddresses();
+  }
+
+  Future<void> _loadAddresses() async {
+    setState(() => _isLoading = true);
+    try {
+      final list = await _addressService.getAddresses();
+      if (mounted) {
+        setState(() {
+          addresses = list;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _showAddressDialog({AddressModel? existing}) async {
+    final labelCtrl = TextEditingController(text: existing?.label ?? '');
+    final nameCtrl = TextEditingController(text: existing?.recipientName ?? '');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final addrCtrl = TextEditingController(text: existing?.fullAddress ?? '');
+    bool makePrimary = existing?.isPrimary ?? addresses.isEmpty;
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    existing == null ? 'Tambah Alamat Baru' : 'Ubah Alamat',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: labelCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Label (misal: Rumah, Kantor)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Penerima',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Nomor Telepon',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: addrCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Alamat Lengkap',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (existing == null)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: makePrimary,
+                      activeColor: _primaryGreen,
+                      title: const Text('Jadikan alamat utama'),
+                      onChanged: (v) =>
+                          setModalState(() => makePrimary = v ?? false),
+                    ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryGreen,
+                      ),
+                      onPressed: () async {
+                        if (labelCtrl.text.trim().isEmpty ||
+                            nameCtrl.text.trim().isEmpty ||
+                            phoneCtrl.text.trim().isEmpty ||
+                            addrCtrl.text.trim().isEmpty) {
+                          return;
+                        }
+                        if (existing == null) {
+                          await _addressService.addAddress(
+                            label: labelCtrl.text,
+                            recipientName: nameCtrl.text,
+                            phone: phoneCtrl.text,
+                            fullAddress: addrCtrl.text,
+                            isPrimary: makePrimary,
+                          );
+                        } else {
+                          await _addressService.updateAddress(
+                            addressId: existing.id,
+                            label: labelCtrl.text,
+                            recipientName: nameCtrl.text,
+                            phone: phoneCtrl.text,
+                            fullAddress: addrCtrl.text,
+                          );
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      },
+                      child: const Text(
+                        'Simpan Alamat',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (saved == true) {
+      await _loadAddresses();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,13 +201,17 @@ class _AddressPageState extends State<AddressPage> {
         children: [
           // DAFTAR ALAMAT
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(20),
-              itemCount: addresses.length,
-              itemBuilder: (context, index) {
-                return _buildAddressCard(addresses[index], index);
-              },
-            ),
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : addresses.isEmpty
+                    ? const Center(child: Text('Belum ada alamat tersimpan.'))
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(20),
+                        itemCount: addresses.length,
+                        itemBuilder: (context, index) {
+                          return _buildAddressCard(addresses[index]);
+                        },
+                      ),
           ),
 
           // TOMBOL TAMBAH ALAMAT BARU
@@ -84,9 +231,7 @@ class _AddressPageState extends State<AddressPage> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton.icon(
-                onPressed: () {
-                  // Aksi tambah alamat
-                },
+                onPressed: () => _showAddressDialog(),
                 icon: const Icon(Icons.add, color: Colors.white),
                 label: const Text(
                   'Tambah Alamat Baru',
@@ -112,8 +257,8 @@ class _AddressPageState extends State<AddressPage> {
   }
 
   // Desain Kartu Alamat
-  Widget _buildAddressCard(Map<String, dynamic> addr, int index) {
-    bool isPrimary = addr['isPrimary'];
+  Widget _buildAddressCard(AddressModel addr) {
+    bool isPrimary = addr.isPrimary;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -139,7 +284,7 @@ class _AddressPageState extends State<AddressPage> {
           Row(
             children: [
               Text(
-                addr['label'],
+                addr.label,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
@@ -170,7 +315,7 @@ class _AddressPageState extends State<AddressPage> {
           ),
           const SizedBox(height: 12),
           Text(
-            addr['name'],
+            addr.recipientName,
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 14,
@@ -179,12 +324,12 @@ class _AddressPageState extends State<AddressPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            addr['phone'],
+            addr.phone,
             style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
           ),
           const SizedBox(height: 8),
           Text(
-            addr['address'],
+            addr.fullAddress,
             style: TextStyle(
               color: Colors.grey.shade700,
               fontSize: 13,
@@ -196,7 +341,7 @@ class _AddressPageState extends State<AddressPage> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () {},
+                  onPressed: () => _showAddressDialog(existing: addr),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: Colors.grey.shade300),
                     shape: RoundedRectangleBorder(
@@ -213,18 +358,9 @@ class _AddressPageState extends State<AddressPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        // Mengubah alamat yang dipilih menjadi utama
-                        for (var a in addresses) {
-                          a['isPrimary'] = false;
-                        }
-                        addresses[index]['isPrimary'] = true;
-
-                        // Memindahkan alamat utama ke urutan paling atas
-                        final primary = addresses.removeAt(index);
-                        addresses.insert(0, primary);
-                      });
+                    onPressed: () async {
+                      await _addressService.setPrimaryAddress(addr.id);
+                      await _loadAddresses();
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
