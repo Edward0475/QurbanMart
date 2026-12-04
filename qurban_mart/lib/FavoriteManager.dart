@@ -1,23 +1,46 @@
-class FavoriteManager {
-  // List global untuk menyimpan hewan-hewan yang difavoritkan
-  static List<Map<String, dynamic>> favoriteList = [];
+import 'services/favorite_service.dart';
 
-  // Fungsi untuk menambah atau menghapus dari favorit
+class FavoriteManager {
+  static final FavoriteService _service = FavoriteService();
+
+  // Cache in-memory untuk UI sinkronus, disinkronkan dengan Supabase
+  static List<Map<String, dynamic>> favoriteList = [];
+  static Set<String> favoriteIds = {};
+
+  static Future<void> loadFavorites() async {
+    try {
+      final animals = await _service.getFavoriteAnimals();
+      favoriteList = animals.map((a) => a.toLegacyMap()).toList();
+      favoriteIds = animals.map((a) => a.id).where((id) => id.isNotEmpty).toSet();
+    } catch (_) {}
+  }
+
   static void toggleFavorite(Map<String, dynamic> animal) {
-    // Mengecek apakah hewan ini sudah ada di dalam list favorit berdasarkan namanya
-    bool isExist = favoriteList.any((item) => item['name'] == animal['name']);
+    final animalId = (animal['id'] ?? '').toString();
+    final isExist = isFavorite(animal);
 
     if (isExist) {
-      // Jika sudah ada, hapus dari favorit (Un-love)
-      favoriteList.removeWhere((item) => item['name'] == animal['name']);
+      favoriteList.removeWhere((item) =>
+          (animalId.isNotEmpty && item['id'] == animalId) ||
+          item['name'] == animal['name']);
+      if (animalId.isNotEmpty) favoriteIds.remove(animalId);
     } else {
-      // Jika belum ada, tambahkan ke favorit (Love)
       favoriteList.add(animal);
+      if (animalId.isNotEmpty) favoriteIds.add(animalId);
+    }
+
+    if (animalId.isNotEmpty) {
+      _service
+          .toggleFavorite(animalId, currentlyFavorite: isExist)
+          .catchError((_) => !isExist);
     }
   }
 
-  // Fungsi untuk mengecek status (apakah hewan ini sedang di-love atau tidak)
   static bool isFavorite(Map<String, dynamic> animal) {
+    final animalId = (animal['id'] ?? '').toString();
+    if (animalId.isNotEmpty && favoriteIds.contains(animalId)) {
+      return true;
+    }
     return favoriteList.any((item) => item['name'] == animal['name']);
   }
 }

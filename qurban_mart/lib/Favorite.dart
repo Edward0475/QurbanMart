@@ -21,6 +21,17 @@ class _FavoritePageState extends State<FavoritePage> {
 
   int _activeTab = 0; // 0: Peternak, 1: Hewan
 
+  @override
+  void initState() {
+    super.initState();
+    _syncFavorites();
+  }
+
+  Future<void> _syncFavorites() async {
+    await FavoriteManager.loadFavorites();
+    if (mounted) setState(() {});
+  }
+
   // Dummy Data Peternak Favorit (Sesuai Gambar)
   final List<Map<String, dynamic>> _peternakFavorit = [
     {

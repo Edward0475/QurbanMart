@@ -31,6 +31,9 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void initState() {
     super.initState();
+    FavoriteManager.loadFavorites().then((_) {
+      if (mounted) setState(() {});
+    });
     _loadAnimals();
   }
 

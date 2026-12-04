@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ChatPage.dart';
 import 'AnimalPageDetail.dart'; // Sesuaikan dengan nama file AnimalDetail di folder lib/ kamu
+import 'services/catalog_service.dart';
 
 class FarmDetailPage extends StatefulWidget {
   final Map<String, dynamic> peternak;
@@ -239,46 +240,33 @@ class _FarmDetailPageState extends State<FarmDetailPage> {
     _currentSellerData =
         (_sellerDatabase[sellerName] as Map<String, dynamic>?) ??
         {
-          'banner': 'Asset/image/Bannersapi.png',
+          'banner': widget.peternak['banner'] ?? 'Asset/image/Bannersapi.png',
           'avatar': widget.peternak['image'] ?? 'Asset/image/Bali.png',
-          'about': 'Peternakan sapi dan kambing sehat dengan standar kesehatan tinggi. Semua hewan kami dilengkapi sertifikat bebas PMK.',
-          'products': [
-            {
-              'name': 'Sapi Limousin',
-              'weight': '420 kg',
-              'age': '2 tahun',
-              'breed': 'Sapi Limousin',
-              'price': 'Rp 24.500.000',
-              'image': 'Asset/image/Sapi.png',
-              'images': ['Asset/image/Sapi.png', 'Asset/image/Bali.png'],
-              'category': 'Sapi',
-              'description': 'Sapi Limousin sehat dengan pakan hijauan berkualitas dan pengawasan rutin dokter hewan.',
-            },
-            {
-              'name': 'Kambing Etawa',
-              'weight': '38 kg',
-              'age': '1,5 tahun',
-              'breed': 'Kambing Etawa',
-              'price': 'Rp 4.500.000',
-              'image': 'Asset/image/Etawa.jpeg',
-              'images': ['Asset/image/Etawa.jpeg', 'Asset/image/Kambing.png'],
-              'category': 'Kambing',
-              'description': 'Kambing Etawa sehat dan lincah, siap untuk kebutuhan kurban maupun aqiqah keluarga.',
-            },
-          ],
-          'reviews': [
-            {
-              'user': 'Pelanggan QurbanMart',
-              'rating': 5,
-              'date': 'Baru saja',
-              'comment':
-                  'Hewan sehat, terawat, dan pelayanan peternak sangat amanah.',
-            },
-          ],
+          'about': widget.peternak['about'] ??
+              'Peternakan sapi dan kambing sehat dengan standar kesehatan tinggi. Semua hewan kami dilengkapi sertifikat bebas PMK.',
+          'products': <Map<String, dynamic>>[],
+          'reviews': <Map<String, dynamic>>[],
         };
+    final farmId = (widget.peternak['id'] ?? '').toString();
+    if (farmId.isNotEmpty) {
+      _loadFarmProducts(farmId);
+    }
 
     _hewanTersedia.addAll(_currentSellerData['products'] as List<dynamic>);
     _ulasanList.addAll(_currentSellerData['reviews'] as List<dynamic>);
+  }
+
+  Future<void> _loadFarmProducts(String farmId) async {
+    try {
+      final animals = await CatalogService().getAnimalsByFarm(farmId);
+      if (mounted && animals.isNotEmpty) {
+        setState(() {
+          _hewanTersedia
+            ..clear()
+            ..addAll(animals.map((a) => a.toLegacyMap()));
+        });
+      }
+    } catch (_) {}
   }
 
   @override
