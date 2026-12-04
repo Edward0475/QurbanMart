@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'HomePage.dart';
 import 'OrderDetailPage.dart';
 import 'OrderManager.dart';
+import 'services/order_service.dart';
 
 class TransactionPage extends StatefulWidget {
   final Map<String, dynamic> animal;
@@ -1566,7 +1568,7 @@ class _TransactionPageState extends State<TransactionPage> {
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
                       if (_selectedPaymentMethod.isEmpty) {
                         _showSnackBar(
                           'Silakan pilih metode pembayaran terlebih dahulu.',
@@ -1575,8 +1577,61 @@ class _TransactionPageState extends State<TransactionPage> {
                         return;
                       }
 
+                      final animalId = (widget.animal['id'] ?? '').toString();
+                      String? createdOrderCode;
+                      String? createdOrderUuid;
+
+                      if (animalId.isNotEmpty) {
+                        try {
+                          final order = await OrderService().createOrder(
+                            animalId: animalId,
+                            distributionType:
+                                isSedekah ? 'sedekah' : 'delivery',
+                            addressId: !isSedekah
+                                ? (_personalAddresses[_selectedPersonalIndex]['id']
+                                        ?.toString() ??
+                                    'default-local')
+                                : null,
+                            foundationId: (isSedekah && _yayasanMode == 0)
+                                ? (_yayasanList[_selectedYayasanIndex]['id']
+                                        ?.toString() ??
+                                    'default-yayasan')
+                                : null,
+                            customFoundationJson: isSedekah
+                                ? {
+                                    'name': _activeRecipientName,
+                                    'phone': _activeRecipientPhone,
+                                    'address': _activeRecipientAddress,
+                                    'note': _qurbanNote,
+                                  }
+                                : null,
+                            paymentMethod: _selectedPaymentMethod,
+                          );
+                          createdOrderCode = order.orderCode;
+                          createdOrderUuid = order.id;
+                        } on PostgrestException catch (e) {
+                          _showSnackBar(
+                            OrderService.mapRpcError(e.message),
+                            isError: true,
+                          );
+                          return;
+                        } on ArgumentError catch (e) {
+                          _showSnackBar(e.message.toString(), isError: true);
+                          return;
+                        } catch (_) {
+                          _showSnackBar(
+                            'Gagal memproses pesanan. Silakan coba lagi.',
+                            isError: true,
+                          );
+                          return;
+                        }
+                      }
+
                       final enrichedOrder = {
                         ...widget.animal,
+                        if (createdOrderCode != null) 'orderId': createdOrderCode,
+                        if (createdOrderUuid != null)
+                          'order_uuid': createdOrderUuid,
                         'penyaluran': isSedekah
                             ? 'Titip Salurkan / Sedekah'
                             : 'Kirim ke Rumah / Masjid Pribadi',
@@ -1589,6 +1644,7 @@ class _TransactionPageState extends State<TransactionPage> {
 
                       OrderManager.addOrder(enrichedOrder);
 
+                      if (!mounted) return;
                       Navigator.push(
                         context,
                         MaterialPageRoute(
