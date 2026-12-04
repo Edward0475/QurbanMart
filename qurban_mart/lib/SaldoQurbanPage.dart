@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'models/animal_model.dart';
+import 'models/wallet_model.dart';
+import 'services/wallet_service.dart';
+
 class SaldoQurbanPage extends StatefulWidget {
   const SaldoQurbanPage({super.key});
 
@@ -13,30 +17,70 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
   static const Color _lightGreen = Color(0xFF2E7D32);
   static const Color _backgroundColor = Color(0xFFF8F9F7);
 
-  // Contoh data riwayat transaksi statis
-  final List<Map<String, dynamic>> _transactions = [
-    {
-      'title': 'Isi Saldo (Top Up)',
-      'date': '12 Okt 2026, 14:30',
-      'amount': '+ Rp 5.000.000',
-      'isIncome': true,
-      'icon': Icons.account_balance_wallet,
-    },
-    {
-      'title': 'Pembayaran Sapi Limousin',
-      'date': '10 Okt 2026, 09:15',
-      'amount': '- Rp 24.500.000',
-      'isIncome': false,
-      'icon': Icons.shopping_bag_outlined,
-    },
-    {
-      'title': 'Isi Saldo (Top Up)',
-      'date': '01 Okt 2026, 10:00',
-      'amount': '+ Rp 20.000.000',
-      'isIncome': true,
-      'icon': Icons.account_balance_wallet,
-    },
-  ];
+  final WalletService _walletService = WalletService();
+  int _balance = 0;
+  List<WalletTransactionModel> _transactions = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWalletData();
+  }
+
+  Future<void> _loadWalletData() async {
+    setState(() => _isLoading = true);
+    try {
+      final wallet = await _walletService.getMyWallet();
+      final txs = await _walletService.getTransactions();
+      if (mounted) {
+        setState(() {
+          _balance = wallet.balance;
+          _transactions = txs;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _showTopUpDialog() async {
+    final ctrl = TextEditingController();
+    final confirmed = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Isi Saldo Qurban'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Nominal (Rp)',
+            hintText: 'Contoh: 500000',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _primaryGreen),
+            onPressed: () {
+              final amount = int.tryParse(ctrl.text.replaceAll('.', '').trim()) ?? 0;
+              if (amount > 0) Navigator.pop(ctx, amount);
+            },
+            child: const Text('Isi Saldo', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != null && confirmed > 0) {
+      await _walletService.topUp(confirmed);
+      await _loadWalletData();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,9 +203,9 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Rp 2.500.000',
-            style: TextStyle(
+          Text(
+            AnimalModel.formatRupiah(_balance),
+            style: const TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -199,7 +243,7 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _actionButtonIcon(icon: Icons.add, label: 'Isi Saldo', onTap: () {}),
+        _actionButtonIcon(icon: Icons.add, label: 'Isi Saldo', onTap: _showTopUpDialog),
         _actionButtonIcon(
           icon: Icons.arrow_upward_rounded,
           label: 'Tarik Tunai',
@@ -258,6 +302,12 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
   // KOMPONEN RIWAYAT TRANSAKSI
   // ============================================================
   Widget _buildTransactionHistory() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_transactions.isEmpty) {
+      return const Text('Belum ada transaksi saldo.');
+    }
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -265,7 +315,11 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final tx = _transactions[index];
-        final bool isIncome = tx['isIncome'];
+        final bool isIncome = tx.isIncome;
+        final String formattedAmount =
+            '${isIncome ? '+' : '-'} ${AnimalModel.formatRupiah(tx.amount)}';
+        final String dateText =
+            '${tx.createdAt.day.toString().padLeft(2, '0')}/${tx.createdAt.month.toString().padLeft(2, '0')}/${tx.createdAt.year}';
 
         return Container(
           padding: const EdgeInsets.all(16),
@@ -293,7 +347,9 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  tx['icon'],
+                  isIncome
+                      ? Icons.account_balance_wallet
+                      : Icons.shopping_bag_outlined,
                   size: 20,
                   color: isIncome ? _primaryGreen : Colors.red.shade700,
                 ),
@@ -305,7 +361,7 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      tx['title'],
+                      tx.title,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -314,7 +370,7 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      tx['date'],
+                      dateText,
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF888888),
@@ -323,9 +379,8 @@ class _SaldoQurbanPageState extends State<SaldoQurbanPage> {
                   ],
                 ),
               ),
-              // Nominal
               Text(
-                tx['amount'],
+                formattedAmount,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,

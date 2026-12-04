@@ -7,8 +7,10 @@ import 'OrderPage.dart';
 import 'SaldoQurbanPage.dart';
 import 'SettingsPage.dart';
 import 'AddressPage.dart';
+import 'models/animal_model.dart';
 import 'models/profile_model.dart';
 import 'services/profile_service.dart';
+import 'services/wallet_service.dart';
 
 // Ganti dengan nama file Login Anda jika berbeda
 
@@ -30,7 +32,9 @@ class _AccountPageState extends State<AccountPage> {
 
   final int _selectedIndex = 4; // Index 4 Aktif untuk halaman Akun
   final ProfileService _profileService = ProfileService();
+  final WalletService _walletService = WalletService();
   ProfileModel? _profile;
+  int _walletBalance = 0;
 
   @override
   void initState() {
@@ -41,7 +45,13 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _loadProfile() async {
     try {
       final profile = await _profileService.getMyProfile();
-      if (mounted) setState(() => _profile = profile);
+      final wallet = await _walletService.getMyWallet();
+      if (mounted) {
+        setState(() {
+          _profile = profile;
+          _walletBalance = wallet.balance;
+        });
+      }
     } catch (_) {}
   }
 
@@ -291,9 +301,9 @@ class _AccountPageState extends State<AccountPage> {
                     RichText(
                       text: TextSpan(
                         children: [
-                          const TextSpan(
-                            text: 'Rp 11.250.000 ',
-                            style: TextStyle(
+                          TextSpan(
+                            text: '${AnimalModel.formatRupiah(_walletBalance)} ',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
                               fontSize: 14,
