@@ -446,14 +446,13 @@ class _SearchPageState extends State<SearchPage> {
                             width: 92,
                             height: 92,
                             color: const Color(0xFFEFEFEF),
-                      child: const Icon(
-                        Icons.image_not_supported_outlined,
-                        color: Colors.grey,
+                            child: const Icon(
+                              Icons.image_not_supported_outlined,
+                              color: Colors.grey,
+                            ),
+                          );
+                        },
                       ),
-                        ),
-                      );
-                    },
-                  ),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -770,10 +769,9 @@ class _SearchPageState extends State<SearchPage> {
                           '$filterName: $option. Filter lanjutan belum diterapkan.',
                         ),
                       ),
-                        ),
-                      );
-                    },
-                  ),
+                    );
+                  },
+                ),
               ),
             ],
           ),
