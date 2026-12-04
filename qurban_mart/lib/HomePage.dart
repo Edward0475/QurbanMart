@@ -6,6 +6,7 @@ import 'Favorite.dart';
 import 'SearchPage.dart';
 import 'NotificationPage.dart';
 import 'FarmDetailPage.dart';
+import 'services/catalog_service.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -17,30 +18,26 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final Color _primaryGreen = const Color(0xFF1B5E20);
   final int _selectedIndex = 0;
+  final CatalogService _catalogService = CatalogService();
 
-  final List<Map<String, dynamic>> _peternakList = [
-    {
-      'name': 'Berkah Farmer',
-      'rating': '4.8',
-      'reviews': '120 ulasan',
-      'location': 'Bandung, Jawa Barat',
-      'image': 'Asset/image/Bali.png',
-    },
-    {
-      'name': 'Barokah Livestock',
-      'rating': '4.7',
-      'reviews': '98 ulasan',
-      'location': 'Cianjur, Jawa Barat',
-      'image': 'Asset/image/Boer.png',
-    },
-    {
-      'name': 'Maju Bersama Farm',
-      'rating': '4.6',
-      'reviews': '76 ulasan',
-      'location': 'Garut, Jawa Barat',
-      'image': 'Asset/image/Domba.png',
-    },
-  ];
+  List<Map<String, dynamic>> _peternakList = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFarms();
+  }
+
+  Future<void> _loadFarms() async {
+    try {
+      final farms = await _catalogService.getFarms();
+      if (mounted) {
+        setState(() {
+          _peternakList = farms.map((f) => f.toLegacyMap()).toList();
+        });
+      }
+    } catch (_) {}
+  }
 
   // Navigasi dengan transisi tanpa animasi
   void _navigateTo(Widget page) {

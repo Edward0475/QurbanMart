@@ -6,6 +6,7 @@ import 'Favorite.dart';
 import 'OrderPage.dart';
 import 'AccountPage.dart';
 import 'FavoriteManager.dart';
+import 'services/catalog_service.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -21,61 +22,31 @@ class _SearchPageState extends State<SearchPage> {
 
   final int _selectedIndex = 1;
   String _selectedCategory = 'Semua';
+  final CatalogService _catalogService = CatalogService();
 
   final List<String> _categories = ['Semua', 'Sapi', 'Kambing', 'Domba'];
 
-  final List<Map<String, dynamic>> _animals = [
-    {
-      'name': 'Sapi Limousin',
-      'category': 'Sapi',
-      'weight': '350 kg',
-      'age': '2 tahun',
-      'location': 'Bogor, Jawa Barat',
-      'price': 'Rp 24.500.000',
-      'image': 'Asset/image/Sapi.png',
-      'favorite': false,
-    },
-    {
-      'name': 'Sapi Simmental',
-      'category': 'Sapi',
-      'weight': '400 kg',
-      'age': '3 tahun',
-      'location': 'Depok, Jawa Barat',
-      'price': 'Rp 28.000.000',
-      'image': 'Asset/image/Bali.png',
-      'favorite': false,
-    },
-    {
-      'name': 'Kambing Boer',
-      'category': 'Kambing',
-      'weight': '38 kg',
-      'age': '1 tahun',
-      'location': 'Sleman, DI Yogyakarta',
-      'price': 'Rp 3.200.000',
-      'image': 'Asset/image/Boer.png',
-      'favorite': false,
-    },
-    {
-      'name': 'Kambing Etawa',
-      'category': 'Kambing',
-      'weight': '45 kg',
-      'age': '1,5 tahun',
-      'location': 'Bandung, Jawa Barat',
-      'price': 'Rp 3.800.000',
-      'image': 'Asset/image/Kambing.png',
-      'favorite': false,
-    },
-    {
-      'name': 'Domba Garut',
-      'category': 'Domba',
-      'weight': '35 kg',
-      'age': '1 tahun',
-      'location': 'Garut, Jawa Barat',
-      'price': 'Rp 2.900.000',
-      'image': 'Asset/image/Domba.png',
-      'favorite': false,
-    },
-  ];
+  List<Map<String, dynamic>> _animals = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAnimals();
+  }
+
+  Future<void> _loadAnimals() async {
+    try {
+      final animals = await _catalogService.searchAnimals(
+        query: _searchController.text,
+        category: _selectedCategory,
+      );
+      if (mounted) {
+        setState(() {
+          _animals = animals.map((a) => a.toLegacyMap()).toList();
+        });
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -453,23 +424,33 @@ class _SearchPageState extends State<SearchPage> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.asset(
-                  animal['image'] ?? '',
-                  width: 92,
-                  height: 92,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      width: 92,
-                      height: 92,
-                      color: const Color(0xFFEFEFEF),
+                child: (animal['image']?.toString().startsWith('http') ?? false)
+                    ? Image.network(
+                        animal['image'].toString(),
+                        width: 92,
+                        height: 92,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            Container(width: 92, height: 92, color: const Color(0xFFEFEFEF)),
+                      )
+                    : Image.asset(
+                        animal['image'] ?? '',
+                        width: 92,
+                        height: 92,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: 92,
+                            height: 92,
+                            color: const Color(0xFFEFEFEF),
                       child: const Icon(
                         Icons.image_not_supported_outlined,
                         color: Colors.grey,
                       ),
-                    );
-                  },
-                ),
+                        ),
+                      );
+                    },
+                  ),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -786,9 +767,10 @@ class _SearchPageState extends State<SearchPage> {
                           '$filterName: $option. Filter lanjutan belum diterapkan.',
                         ),
                       ),
-                    );
-                  },
-                ),
+                        ),
+                      );
+                    },
+                  ),
               ),
             ],
           ),
