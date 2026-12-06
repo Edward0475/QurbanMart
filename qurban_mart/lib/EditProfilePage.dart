@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'services/profile_service.dart';
+
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
 
@@ -10,15 +12,70 @@ class EditProfilePage extends StatefulWidget {
 class _EditProfilePageState extends State<EditProfilePage> {
   static const Color _primaryGreen = Color(0xFF166036);
 
-  final TextEditingController _nameCtrl = TextEditingController(
-    text: 'Edward Jeremy Panjaitan',
-  );
-  final TextEditingController _emailCtrl = TextEditingController(
-    text: 'edward@gmail.com',
-  );
-  final TextEditingController _phoneCtrl = TextEditingController(
-    text: '081234567890',
-  );
+  final ProfileService _profileService = ProfileService();
+  final TextEditingController _nameCtrl = TextEditingController();
+  final TextEditingController _emailCtrl = TextEditingController();
+  final TextEditingController _phoneCtrl = TextEditingController();
+  String? _avatarUrl;
+  bool _isLoading = true;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await _profileService.getMyProfile();
+      if (!mounted) return;
+      _nameCtrl.text = profile.fullName;
+      _emailCtrl.text = profile.email;
+      _phoneCtrl.text = profile.phone;
+      setState(() {
+        _avatarUrl = profile.avatarUrl;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    setState(() => _isSaving = true);
+    try {
+      await _profileService.updateProfile(
+        fullName: _nameCtrl.text,
+        email: _emailCtrl.text,
+        phone: _phoneCtrl.text,
+        avatarUrl: _avatarUrl,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil berhasil diperbarui')),
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan profil: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,8 +116,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.grey.shade200,
-                      image: const DecorationImage(
-                        image: AssetImage('Asset/image/profile.png'),
+                      image: DecorationImage(
+                        image: (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+                            ? NetworkImage(_avatarUrl!) as ImageProvider
+                            : const AssetImage('Asset/image/Person.png'),
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -110,21 +169,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: (_isLoading || _isSaving) ? null : _saveProfile,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primaryGreen,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Simpan Perubahan',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: Colors.white,
-                  ),
-                ),
+                child: _isSaving
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : const Text(
+                        'Simpan Perubahan',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: Colors.white,
+                        ),
+                      ),
               ),
             ),
           ],

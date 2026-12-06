@@ -21,6 +21,14 @@ class _OrderPageState extends State<OrderPage> {
   final int _selectedIndex = 3; // Index 3 Aktif untuk halaman Order
 
   @override
+  void initState() {
+    super.initState();
+    OrderManager.loadOrders().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     // Mengambil daftar pesanan dari Global State
     final orders = OrderManager.myOrders;

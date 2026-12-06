@@ -65,7 +65,7 @@ class _OrderDetailPageState extends State<OrderDetailPage>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '#QM20250612',
+                      (widget.animal['orderId'] ?? '#QM20250612').toString(),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: Colors.grey.shade600,
@@ -81,17 +81,17 @@ class _OrderDetailPageState extends State<OrderDetailPage>
                         color: const Color(0xFFE6F4EA),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.share_location,
                             size: 14,
                             color: _primaryGreen,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            'Dalam Proses',
-                            style: TextStyle(
+                            (widget.animal['status'] ?? 'Dalam Proses').toString(),
+                            style: const TextStyle(
                               color: _primaryGreen,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,

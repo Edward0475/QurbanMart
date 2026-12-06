@@ -7,6 +7,10 @@ import 'OrderPage.dart';
 import 'SaldoQurbanPage.dart';
 import 'SettingsPage.dart';
 import 'AddressPage.dart';
+import 'models/animal_model.dart';
+import 'models/profile_model.dart';
+import 'services/profile_service.dart';
+import 'services/wallet_service.dart';
 
 // Ganti dengan nama file Login Anda jika berbeda
 
@@ -27,6 +31,29 @@ class _AccountPageState extends State<AccountPage> {
   ); // Latar belakang abu sangat muda
 
   final int _selectedIndex = 4; // Index 4 Aktif untuk halaman Akun
+  final ProfileService _profileService = ProfileService();
+  final WalletService _walletService = WalletService();
+  ProfileModel? _profile;
+  int _walletBalance = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await _profileService.getMyProfile();
+      final wallet = await _walletService.getMyWallet();
+      if (mounted) {
+        setState(() {
+          _profile = profile;
+          _walletBalance = wallet.balance;
+        });
+      }
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -171,23 +198,27 @@ class _AccountPageState extends State<AccountPage> {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: Colors.grey.shade200,
-            image: const DecorationImage(
-              // Pastikan Anda menaruh foto profil di folder Asset jika ingin tampil,
-              // Jika tidak, ini akan otomatis fallback ke warna abu-abu
-              image: AssetImage('Asset/image/profile.png'),
+            image: DecorationImage(
+              image: (_profile?.avatarUrl != null && _profile!.avatarUrl!.isNotEmpty)
+                  ? NetworkImage(_profile!.avatarUrl!) as ImageProvider
+                  : const AssetImage('Asset/image/Person.png'),
               fit: BoxFit.cover,
             ),
           ),
-          child: const Icon(Icons.person, color: Colors.grey, size: 35),
+          child: (_profile?.avatarUrl != null && _profile!.avatarUrl!.isNotEmpty)
+              ? null
+              : const Icon(Icons.person, color: Colors.grey, size: 35),
         ),
         const SizedBox(width: 16),
         // Nama dan Email
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Edward Jeremy Panjaitan',
-              style: TextStyle(
+            Text(
+              (_profile?.fullName.isNotEmpty ?? false)
+                  ? _profile!.fullName
+                  : 'Pengguna QurbanMart',
+              style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF1E293B),
@@ -195,7 +226,7 @@ class _AccountPageState extends State<AccountPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              'edward@gmail.com',
+              _profile?.email ?? '',
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             ),
           ],
@@ -270,9 +301,9 @@ class _AccountPageState extends State<AccountPage> {
                     RichText(
                       text: TextSpan(
                         children: [
-                          const TextSpan(
-                            text: 'Rp 11.250.000 ',
-                            style: TextStyle(
+                          TextSpan(
+                            text: '${AnimalModel.formatRupiah(_walletBalance)} ',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
                               fontSize: 14,

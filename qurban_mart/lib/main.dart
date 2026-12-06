@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'core/supabase_client.dart';
+import 'HomePage.dart';
 import 'Login.dart'; // Menghubungkan ke file Login.dart
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseConfig.initialize();
   runApp(const MyApp());
 }
 
@@ -40,9 +44,13 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
     // Berpindah ke LoginPage setelah 3 detik
     Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      final isSignedIn = supabase.auth.currentUser != null;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const LoginPage()),
+        MaterialPageRoute(
+          builder: (context) => isSignedIn ? const HomePage() : const LoginPage(),
+        ),
       );
     });
   }
