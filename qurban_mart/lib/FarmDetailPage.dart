@@ -162,17 +162,6 @@ class _FarmDetailPageState extends State<FarmDetailPage> {
           'category': 'Domba',
           'description': 'Domba ekor gemuk dengan kualitas daging empuk dan gurih. Kondisi sehat, aktif, dan bebas penyakit kulit maupun kuku.',
         },
-        {
-          'name': 'Domba Aqiqah Sehat',
-          'weight': '28 kg',
-          'age': '1 tahun',
-          'breed': 'Domba Lokal',
-          'price': 'Rp 2.900.000',
-          'image': 'Asset/image/Domba.png',
-          'images': ['Asset/image/Domba.png'],
-          'category': 'Domba',
-          'description': 'Domba sehat yang memenuhi syarat sah ibadah aqiqah maupun kurban hemat. Tersedia layanan potong di tempat atau kirim hidup ke alamat tujuan.',
-        },
       ],
       'reviews': [
         {

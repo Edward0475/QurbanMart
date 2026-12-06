@@ -1048,9 +1048,7 @@ class _TransactionPageState extends State<TransactionPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        isSedekah
-                            ? 'Tujuan Yayasan / Sedekah'
-                            : 'Alamat Pengiriman',
+                        isSedekah ? 'Yayasan / Sedekah' : 'Alamat Pengiriman',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 16,
