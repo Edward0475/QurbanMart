@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'HomePage.dart';
 import 'OrderDetailPage.dart';
 import 'OrderManager.dart';
+import 'services/address_service.dart';
 import 'services/order_service.dart';
 
 class TransactionPage extends StatefulWidget {
@@ -23,9 +24,9 @@ class _TransactionPageState extends State<TransactionPage> {
   int _selectedPenyaluran = 1; // 1: Kirim ke Rumah, 2: Titip Salurkan / Sedekah
   String _selectedPaymentMethod = '';
 
-  // Data Alamat Pribadi
+  // Data Alamat Pribadi (dimuat dari Supabase, fallback ke daftar default jika kosong)
   int _selectedPersonalIndex = 0;
-  final _personalAddresses = [
+  List<Map<String, dynamic>> _personalAddresses = [
     {
       'label': 'Rumah Utama',
       'name': 'Ahmad Fauzi',
@@ -46,11 +47,11 @@ class _TransactionPageState extends State<TransactionPage> {
     },
   ];
 
-  // Data Tujuan Sedekah / Yayasan
+  // Data Tujuan Sedekah / Yayasan (dimuat dari Supabase)
   int _yayasanMode =
       0; // 0: Pilih Yayasan Mitra, 1: Tulis Alamat Yayasan Sendiri
   int _selectedYayasanIndex = 0;
-  final _yayasanList = [
+  List<Map<String, dynamic>> _yayasanList = [
     {
       'label': 'Panti Asuhan Mitra',
       'name': 'Panti Asuhan Al-Falah',
@@ -92,6 +93,56 @@ class _TransactionPageState extends State<TransactionPage> {
   String _customYayasanPhone = '';
   String _customYayasanAddress = '';
   String _qurbanNote = 'Keluarga Besar H. Ahmad';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCheckoutOptions();
+  }
+
+  Future<void> _loadCheckoutOptions() async {
+    try {
+      final addresses = await AddressService().getAddresses();
+      if (mounted && addresses.isNotEmpty) {
+        setState(() {
+          _personalAddresses = addresses
+              .map(
+                (a) => {
+                  'id': a.id,
+                  'label': a.label,
+                  'name': a.recipientName,
+                  'phone': a.phone,
+                  'address': a.fullAddress,
+                },
+              )
+              .toList();
+          _selectedPersonalIndex = 0;
+        });
+      }
+    } catch (_) {}
+
+    try {
+      final foundations = await OrderService().getFoundations();
+      if (mounted && foundations.isNotEmpty) {
+        setState(() {
+          _yayasanList = foundations
+              .map(
+                (f) => {
+                  'id': f['id'],
+                  'label': (f['label'] ?? 'Yayasan Mitra').toString(),
+                  'name': (f['name'] ?? '').toString(),
+                  'pic': (f['pic_name'] ?? '').toString(),
+                  'phone': (f['phone'] ?? '').toString(),
+                  'address': (f['address'] ?? '').toString(),
+                  'quota': (f['quota_label'] ?? '').toString(),
+                },
+              )
+              .toList();
+          _selectedYayasanIndex = 0;
+        });
+      }
+    } catch (_) {}
+  }
 
   // Getter tujuan aktif
   String get _activeBadgeLabel {
@@ -1583,28 +1634,32 @@ class _TransactionPageState extends State<TransactionPage> {
 
                       if (animalId.isNotEmpty) {
                         try {
+                          final selectedAddressId = !isSedekah
+                              ? OrderService.normalizeUuidOrNull(
+                                  _personalAddresses[_selectedPersonalIndex]['id']
+                                      ?.toString(),
+                                )
+                              : null;
+                          final selectedFoundationId =
+                              (isSedekah && _yayasanMode == 0)
+                                  ? OrderService.normalizeUuidOrNull(
+                                      _yayasanList[_selectedYayasanIndex]['id']
+                                          ?.toString(),
+                                    )
+                                  : null;
+
                           final order = await OrderService().createOrder(
                             animalId: animalId,
                             distributionType:
                                 isSedekah ? 'sedekah' : 'delivery',
-                            addressId: !isSedekah
-                                ? (_personalAddresses[_selectedPersonalIndex]['id']
-                                        ?.toString() ??
-                                    'default-local')
-                                : null,
-                            foundationId: (isSedekah && _yayasanMode == 0)
-                                ? (_yayasanList[_selectedYayasanIndex]['id']
-                                        ?.toString() ??
-                                    'default-yayasan')
-                                : null,
-                            customFoundationJson: isSedekah
-                                ? {
-                                    'name': _activeRecipientName,
-                                    'phone': _activeRecipientPhone,
-                                    'address': _activeRecipientAddress,
-                                    'note': _qurbanNote,
-                                  }
-                                : null,
+                            addressId: selectedAddressId,
+                            foundationId: selectedFoundationId,
+                            customFoundationJson: {
+                              'name': _activeRecipientName,
+                              'phone': _activeRecipientPhone,
+                              'address': _activeRecipientAddress,
+                              'note': _qurbanNote,
+                            },
                             paymentMethod: _selectedPaymentMethod,
                           );
                           createdOrderCode = order.orderCode;

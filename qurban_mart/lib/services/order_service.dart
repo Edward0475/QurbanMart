@@ -14,6 +14,19 @@ class OrderService {
     return uid;
   }
 
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  static String? normalizeUuidOrNull(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || !_uuidPattern.hasMatch(trimmed)) {
+      return null;
+    }
+    return trimmed;
+  }
+
   static void validateCheckout({
     required String distributionType,
     String? addressId,
@@ -25,11 +38,12 @@ class OrderService {
       throw ArgumentError('Metode pembayaran wajib dipilih.');
     }
     if (distributionType == 'delivery' &&
-        (addressId == null || addressId.trim().isEmpty)) {
+        normalizeUuidOrNull(addressId) == null &&
+        customRecipient == null) {
       throw ArgumentError('Alamat pengiriman wajib dipilih.');
     }
     if (distributionType == 'sedekah' &&
-        (foundationId == null || foundationId.trim().isEmpty) &&
+        normalizeUuidOrNull(foundationId) == null &&
         customRecipient == null) {
       throw ArgumentError('Tujuan penyaluran sedekah wajib dipilih.');
     }
@@ -70,10 +84,13 @@ class OrderService {
     Map<String, dynamic>? customFoundationJson,
     required String paymentMethod,
   }) async {
+    final safeAddressId = normalizeUuidOrNull(addressId);
+    final safeFoundationId = normalizeUuidOrNull(foundationId);
+
     validateCheckout(
       distributionType: distributionType,
-      addressId: addressId,
-      foundationId: foundationId,
+      addressId: safeAddressId,
+      foundationId: safeFoundationId,
       customRecipient: customFoundationJson,
       paymentMethod: paymentMethod,
     );
@@ -83,8 +100,8 @@ class OrderService {
       params: {
         'p_animal_id': animalId,
         'p_distribution_type': distributionType,
-        'p_address_id': addressId,
-        'p_foundation_id': foundationId,
+        'p_address_id': safeAddressId,
+        'p_foundation_id': safeFoundationId,
         'p_custom_recipient': customFoundationJson,
         'p_payment_method': paymentMethod,
       },
